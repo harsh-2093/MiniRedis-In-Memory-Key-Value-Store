@@ -1,47 +1,32 @@
 package org.example;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
-//TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
-// click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 public class Main {
+
     public static void main(String[] args) throws IOException {
 
-        ServerSocket serverSocket=new ServerSocket(6380);
-        System.out.println("Port opend at 6380");
+        String[] testCases = {
+                "*2\r\n$3\r\nGET\r\n$4\r\nname\r\n",
+                "*3\r\n$3\r\nSET\r\n$4\r\nname\r\n$5\r\nHarsh\r\n",
+                "*1\r\n$4\r\nPING\r\n",
+                "*0\r\n"
+        };
 
-        Socket clientSocket=serverSocket.accept();
-        System.out.println("Client is accepted");
+        respParser parser = new respParser();
 
-        InputStream input=clientSocket.getInputStream();
-        OutputStream output=clientSocket.getOutputStream();
+        for (int i = 0; i < testCases.length; i++) {
 
-        byte[] buffer=new byte[1024];
-        int byteRead;
+            byte[] bytes = testCases[i].getBytes(StandardCharsets.UTF_8);
 
-        while(true)
-        {
-            byteRead= input.read(buffer);
+            ByteArrayInputStream input = new ByteArrayInputStream(bytes);
 
-            if(byteRead==-1)
-            {
+            List<String> result = parser.readArrayString(input);
 
-                break;
-            }
-            String message=new String(buffer,0,byteRead);
-
-            System.out.println(message);
-            output.write("PONG".getBytes(StandardCharsets.UTF_8));
-
+            System.out.println("Test " + (i + 1) + ": " + result);
         }
-
-        clientSocket.close();
-        serverSocket.close();
-
     }
 }
