@@ -1,5 +1,5 @@
 
-package org.example;
+package com.miniredis.protocol;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-public class respParser {
+public class RespParser {
 
     private int readLength(InputStream input) throws IOException {
 
