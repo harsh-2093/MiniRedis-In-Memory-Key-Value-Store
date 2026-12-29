@@ -27,7 +27,8 @@ public class RedisServer {
             Socket clientSocket=serverSocket.accept();
             System.out.println("client connected= "+client);
             ClientHandler clientHandler=new ClientHandler(clientSocket, redisStore);
-            clientHandler.run();
+            Thread thread=new Thread(clientHandler);
+            thread.start();
         }
 
     }
