@@ -44,4 +44,8 @@ public class RespSerializer {
         return sb.toString();
     }
 
+    public String nullBulkString() {
+        return "$-1\r\n";
+    }
+
 }

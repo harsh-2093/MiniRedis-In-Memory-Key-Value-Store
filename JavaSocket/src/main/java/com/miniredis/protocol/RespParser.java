@@ -82,9 +82,15 @@ public class RespParser {
         // Step 1: Read and validate '*'
         int prefix = input.read();
 
+        if(prefix==-1)
+        {
+            return null;
+        }
+
         if (prefix != '*') {
             throw new IOException("Expected array prefix '*'");
         }
+
 
         // Step 2: Read array length
         int arrayLength = readLength(input);
