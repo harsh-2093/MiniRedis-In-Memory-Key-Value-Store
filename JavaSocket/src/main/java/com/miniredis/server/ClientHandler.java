@@ -101,7 +101,55 @@ public class ClientHandler implements Runnable {
                         String response = respSerializer.error("wrong no of arguments for DEL");
                         output.write(response.getBytes(StandardCharsets.UTF_8));
                     }
-                } else {
+                }else if (commands.get(0).equalsIgnoreCase("EXISTS")) {
+                    if (commands.size() == 2) {
+                        String key = commands.get(1);
+                        boolean exist = redisStore.exists(key);
+                        int result;
+                        if (exist == true) result = 1;
+                        else result = 0;
+                        String response = respSerializer.integer(result);
+                        output.write(response.getBytes(StandardCharsets.UTF_8));
+
+                    } else {
+                        String response = respSerializer.error("wrong no of arguments for EXISTS");
+                        output.write(response.getBytes(StandardCharsets.UTF_8));
+                    }
+                } else if (commands.get(0).equalsIgnoreCase("EXPIRE")) {
+                    if (commands.size() == 3) {
+                        String key = commands.get(1);
+                        String value=commands.get(2);
+                        try {
+                            boolean expire = redisStore.expire(key, Long.parseLong(value));
+                            int result;
+                            if (expire == true) result = 1;
+                            else result = 0;
+                            String response = respSerializer.integer(result);
+                            output.write(response.getBytes(StandardCharsets.UTF_8));
+                        }
+                        catch (NumberFormatException e)
+                        {
+                            String response = respSerializer.error("invalid expire time");
+                            output.write(response.getBytes(StandardCharsets.UTF_8));
+                        }
+
+                    } else {
+                        String response = respSerializer.error("wrong no of arguments for EXPIRE");
+                        output.write(response.getBytes(StandardCharsets.UTF_8));
+                    }
+                }else if (commands.get(0).equalsIgnoreCase("TTL")) {
+                    if (commands.size() == 2) {
+                        String key = commands.get(1);
+                        long result = redisStore.ttl(key);
+
+                        String response = respSerializer.integer(result);
+                        output.write(response.getBytes(StandardCharsets.UTF_8));
+                    } else {
+                        String response = respSerializer.error("wrong no of arguments for TTL");
+                        output.write(response.getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+                else {
                     String response = respSerializer.error("unknown command");
                     output.write(response.getBytes(StandardCharsets.UTF_8));
                 }

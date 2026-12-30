@@ -24,14 +24,8 @@ public class RespSerializer {
         return sb.toString();
     }
 
-    public String integer(int value)
-    {
-        StringBuilder sb=new StringBuilder();
-
-        sb.append(":");
-        sb.append(value);
-        sb.append("\r\n");
-        return sb.toString();
+    public String integer(long value) {
+        return ":" + value + "\r\n";
     }
 
     public String bulkString(String messsage)
