@@ -80,4 +80,39 @@ public class RedisStore {
         return remSeconds;
     }
 
+    public void cleanupExpiredKeys()
+    {
+        long current_time=System.currentTimeMillis();
+        for(Map.Entry<String,Entry> obj:db.entrySet())
+        {
+            String key=obj.getKey();
+            Entry entry=obj.getValue();
+
+            if(entry.getExpireAtMillis()==null)continue;
+
+            long expiration_time=entry.getExpireAtMillis();
+
+            if(expiration_time<=current_time)
+            {
+                db.remove(key,entry);
+            }
+
+        }
+    }
+
+    public boolean expireAt(String key,long expireAtMillis){
+        Entry entry=db.get(key);
+
+        if(entry==null)return false;
+
+        entry.setExpireAtMillis(expireAtMillis);
+
+        return true;
+
+    }
+
+    public long calculateExpireAt(long seconds) {
+        return System.currentTimeMillis() + (seconds * 1000);
+    }
+
 }

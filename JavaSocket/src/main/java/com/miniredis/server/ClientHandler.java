@@ -1,5 +1,6 @@
 package com.miniredis.server;
 
+import com.miniredis.persistence.AofManager;
 import com.miniredis.protocol.RespParser;
 import com.miniredis.protocol.RespSerializer;
 import com.miniredis.storage.RedisStore;
@@ -10,24 +11,28 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Set;
 
 public class ClientHandler implements Runnable {
 
     private final Socket clientSocket;
-
+    private final Set<Socket> activeClients;
     private final RedisStore redisStore;
+    private final AofManager aofManager;
 
-    public ClientHandler(Socket clientSocket, RedisStore redisStore) {
+    public ClientHandler(Socket clientSocket, Set<Socket> activeClients, RedisStore redisStore, AofManager aofManager) {
         this.clientSocket = clientSocket;
+        this.activeClients = activeClients;
         this.redisStore = redisStore;
+        this.aofManager = aofManager;
     }
 
     @Override
     public void run() {
         List<String> commands;
-        try{
-            InputStream input=clientSocket.getInputStream();
-            OutputStream output=clientSocket.getOutputStream();
+        try(Socket socket=clientSocket){
+            InputStream input=socket.getInputStream();
+            OutputStream output=socket.getOutputStream();
             RespParser respParser=new RespParser();
             RespSerializer respSerializer=new RespSerializer();
 
@@ -60,16 +65,26 @@ public class ClientHandler implements Runnable {
                         output.write(response.getBytes(StandardCharsets.UTF_8));
                     }
                 } else if (commands.get(0).equalsIgnoreCase("SET")) {
-                    if (commands.size() == 3) {
-                        String key = commands.get(1);
-                        String val = commands.get(2);
-                        redisStore.set(key, val);
-                        String response = respSerializer.simpleString("OK");
-                        output.write(response.getBytes(StandardCharsets.UTF_8));
+                    try {
+                        if (commands.size() == 3) {
+                            aofManager.appendCommand(commands);
+                            String key = commands.get(1);
+                            String val = commands.get(2);
+                            redisStore.set(key, val);
+                            String response = respSerializer.simpleString("OK");
+                            output.write(response.getBytes(StandardCharsets.UTF_8));
 
-                    } else {
-                        String response = respSerializer.error("wrong no of arguments for SET");
-                        output.write(response.getBytes(StandardCharsets.UTF_8));
+                        } else {
+                            String response = respSerializer.error("wrong no of arguments for SET");
+                            output.write(response.getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                    catch (IOException e)
+                    {
+                        output.write(
+                                respSerializer.error("AOF write failed")
+                                        .getBytes(StandardCharsets.UTF_8)
+                        );
                     }
                 } else if (commands.get(0).equalsIgnoreCase("GET")) {
                     if (commands.size() == 2) {
@@ -89,8 +104,13 @@ public class ClientHandler implements Runnable {
                     }
                 } else if (commands.get(0).equalsIgnoreCase("DEL")) {
                     if (commands.size() == 2) {
+
                         String key = commands.get(1);
                         boolean exist = redisStore.delete(key);
+                        if(exist)
+                        {
+                            aofManager.appendCommand(commands);
+                        }
                         int result;
                         if (exist == true) result = 1;
                         else result = 0;
@@ -120,9 +140,25 @@ public class ClientHandler implements Runnable {
                         String key = commands.get(1);
                         String value=commands.get(2);
                         try {
-                            boolean expire = redisStore.expire(key, Long.parseLong(value));
+                            boolean exists=redisStore.exists(key);
+                            long seconds=Long.parseLong(value);
+                            long deadline=redisStore.calculateExpireAt(seconds);
+
+
+                            List<String> aofCommand = List.of(
+                                    "PEXPIREAT",
+                                    key,
+                                    String.valueOf(deadline)
+                            );
+
                             int result;
-                            if (expire == true) result = 1;
+                            if (exists == true)
+                            {
+
+                                aofManager.appendCommand(aofCommand);
+                                redisStore.expireAt(key,deadline);
+                                result=1;
+                            }
                             else result = 0;
                             String response = respSerializer.integer(result);
                             output.write(response.getBytes(StandardCharsets.UTF_8));
@@ -130,6 +166,11 @@ public class ClientHandler implements Runnable {
                         catch (NumberFormatException e)
                         {
                             String response = respSerializer.error("invalid expire time");
+                            output.write(response.getBytes(StandardCharsets.UTF_8));
+                        }
+                        catch (IOException q)
+                        {
+                            String response = respSerializer.error("aof write faliure");
                             output.write(response.getBytes(StandardCharsets.UTF_8));
                         }
 
@@ -157,7 +198,10 @@ public class ClientHandler implements Runnable {
 
         }catch (IOException e)
         {
-            e.printStackTrace();
+            System.out.println("Client connection closed: " + e.getMessage());
+        }
+        finally {
+            activeClients.remove(clientSocket);
         }
     }
 }
